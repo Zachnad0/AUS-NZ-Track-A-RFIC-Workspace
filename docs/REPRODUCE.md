@@ -186,8 +186,15 @@ sha256sum gds/chip_top.gds /tmp/rebuild/chip_top.gds
 Expected: `chip_merge` prints `WROTE /tmp/rebuild/chip_top.gds`, and `route_chip` exits 0.
 The XOR reports `bbox ... same`, **`TOTAL XOR 0.000 um2`** with no per-layer lines, and
 `labels A 529 B 529 IDENTICAL`. The committed file's sha256 is
-`e14b48cae71eeb604ed965bcd70c15610db065d31513be3def3c5711b1943707`; the rebuild's hash differs
-(timestamps).
+`93a802854f4f621fd4171355073ac4304e2194946a9f02df91726f0b80a80667` (since 2026-12-01); the
+rebuild's hash differs (timestamps).
+
+**PR_bndry (0/0) is exactly one box, (0,0)–(605,605), on `chip_top`** (Bailey's 11/30
+checklist). On 2026-12-01 `route_chip.py` began stripping the 0/0 box that each ESD diode cell
+(`esd_pd2nw`, `esd_nd2ps`) carries from its gencell. That removed 4 boxes of 10.98 × 10.98 µm.
+This XOR cannot show that change, because the boxes lay inside the die box and the merged 0/0
+region is identical. A shape-level compare finds 0/0 going from 5 shapes to 1 and every other
+layer shape-identical.
 
 Measured on 11-08: bbox (0,0;605,605) same, `TOTAL XOR 0.000 um2`, 529 labels identical, 8 s
 for both passes plus the XOR. Two rebuilds gave two different hashes (`f9407673…`, `6ce75eca…`),

@@ -884,6 +884,13 @@ assert VARACT.width() * VARACT.height() < 15000.0, "DE.3: NDMY area cap"
 for _n in ("esd_pd2nw", "esd_nd2ps", "esd_rpoly"):
     _src = pya.Layout(); _src.read(os.path.join(REPO, "gds", "%s.gds" % _n))
     ly.create_cell(_n).copy_tree(_src.cell(_n))
+# EXACTLY ONE PR_bndry (Bailey, 2026-11-30 checklist). The two diode cells come out of
+# esd_cells.tcl (magic gencells) each carrying a 0/0 box at (0.01,0.01)-(10.99,10.99), which
+# put 4 extra PR_bndry shapes in the flattened chip under the die boundary this script draws.
+# Strip them here, not in gds/esd_*.gds, so those stay the verbatim gencell output. Each cell's
+# bbox is unchanged by this (measured; the guard ring sets it), so ESD_PLACE below is unaffected.
+for _n in ("esd_pd2nw", "esd_nd2ps"):
+    ly.cell(_n).shapes(ly.layer(0, 0)).clear()
 
 EM1, EVIA1, EM2 = (34, 0), (35, 0), (36, 0)
 VIA1_SZ  = 0.26     # V1.1: via1 size is min AND max 0.26 um -- a fixed size, not a floor
