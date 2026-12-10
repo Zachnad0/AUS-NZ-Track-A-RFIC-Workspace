@@ -696,7 +696,17 @@ chip.shapes(ly.layer(36, 10)).insert(pya.DText("VDDD", pya.DTrans(pya.DVector(36
 # Y comes from PFD.REF, die (410.28,457.60) on M3, which sits on PFD's west edge (x410), so it
 # escapes WEST into the ibias/PFD gap rather than crossing the block.
 R.hwire(chip, ly, 3, 205.0, 210.28, 257.6, w=0.4)              # escape west out of PFD
-R.vwire(chip, ly, 3, 257.6, 305.0, 205.0, w=0.4)               # north, crossing the ring on M3
+# ANTENNA JUMPER (organizer #143, KLayout ANT.16_ii_ANT.4). Drawn as one M3 run, all ~320 um of
+# this route hung on the dffrnq CLK gate (0.6755 um2, no diode) while M3 was being etched:
+# ratio 560 against a limit of 400. The riser therefore hops to M4 just above the corner, so
+# only the M3 south of the hop is on the gate until M4 exists. Two via3 cuts per end.
+# Measured clear: no other via3 within 2 um, and the nearest M4 is the VDDD leg plate at core
+# x206.5, 1.27 um from the landing plates (M4.2b needs 0.30).
+R.vwire(chip, ly, 3, 257.6, 259.5, 205.0, w=0.4)               # gate side, die y512.6 -> 514.5
+c_array(3, 4, 204.77, 259.00, 205.23, 260.09, plates=(3, 4))   # up to M4, die y514.00-515.09
+R.vwire(chip, ly, 4, 259.5, 266.5, 205.0, w=0.4)               # M4 over the M3 gap
+c_array(3, 4, 204.77, 265.91, 205.23, 267.00, plates=(3, 4))   # back to M3, die y520.91-522.00
+R.vwire(chip, ly, 3, 266.5, 305.0, 205.0, w=0.4)               # north, crossing the ring on M3
 R.hwire(chip, ly, 3, 205.0, 434.0, 305.0, w=0.4)               # east at die y505 (measured clear)
 R.vwire(chip, ly, 3, 305.0, 348.5, 434.0, w=0.4)
 R.via_stack(chip, ly, 2, 3, 434.0, 348.5)
