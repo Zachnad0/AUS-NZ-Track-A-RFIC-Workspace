@@ -247,14 +247,16 @@ python3 team_src/magic/analysis/drc_delta.py team_src/magic/chip_top.drcbase /tm
 Expected: `TOTAL 0`, `SELFCHECK OK rules=0/0 boxes=0/0`, `ADDED ... 0`, `REMOVED ... 0`,
 `RESULT: PASS`. About 2 s.
 
-### 3.3 KLayout variant-D signoff deck [recorded, 402b1d9 baseline]
+### 3.3 KLayout variant-D signoff deck, main + antenna [recorded, 2026-12-10]
 
 ```bash
 python3 team_src/magic/klayout_signoff.py chip_top | tail -3
 ```
 
 Expected: **0 violations, no waivers.** The old 168 PL.5a/5b_LV items were the varactor COMP
-defect and are gone since `8ca968f`. About 17 s.
+defect and are gone since `8ca968f`. Since 2026-12-10 the script also runs the antenna deck, whose
+`ANT.*` rules are not part of `gf180mcu.drc`; the GDS before the REF_IN jumper fails it with
+`ANT.16_ii_ANT.4 x2`. About 50 s.
 
 ### 3.4 Organizer LVS, stock and `rm5` [recorded, 2026-11-06]
 

@@ -5,6 +5,11 @@
 # count; ANY other violated rule fails the gate. No rule is silenced globally -- only the exact
 # names in that cell's .waivers file are accepted, and only for that cell.
 #
+# Runs TWO decks: the main deck and the antenna deck (--antenna). gf180mcu.drc has no ANT.* rules
+# of its own; they are in rule_decks/antenna.drc, which run_drc.py skips unless asked. This gate
+# used to skip it too, and so passed a chip_top that the organizers then failed on
+# ANT.16_ii_ANT.4 (#143). Each deck writes its own report, and a missing one is FATAL.
+#
 # Exit 0 iff every violated rule is waived (or there are none); exit 1 otherwise.
 import sys, os, subprocess, xml.etree.ElementTree as ET
 from collections import Counter
@@ -30,16 +35,17 @@ def main():
     work = "/tmp/sign_%s" % cell
     subprocess.run(["rm", "-rf", work]); os.makedirs(work, exist_ok=True)
     subprocess.run(["python3", RUN_DRC, "--path=" + gds, "--variant=D",
-                    "--topcell=" + cell, "--run_dir=" + work, "--run_mode=flat"],
+                    "--topcell=" + cell, "--run_dir=" + work, "--run_mode=flat", "--antenna"],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    lyrdb = "%s/%s_main.lyrdb" % (work, cell)
-    if not os.path.isfile(lyrdb):
-        print("FATAL: DRC produced no report (%s)" % lyrdb, file=sys.stderr); return 3
     cat = Counter()
-    for it in ET.parse(lyrdb).getroot().iter("item"):
-        cat[it.findtext("category", "").strip("'\"")] += 1
+    for deck in ("main", "antenna"):
+        lyrdb = "%s/%s_%s.lyrdb" % (work, cell, deck)
+        if not os.path.isfile(lyrdb):
+            print("FATAL: %s DRC produced no report (%s)" % (deck, lyrdb), file=sys.stderr); return 3
+        for it in ET.parse(lyrdb).getroot().iter("item"):
+            cat[it.findtext("category", "").strip("'\"")] += 1
 
-    print("== KLayout signoff (variant D): %s ==" % cell)
+    print("== KLayout signoff (variant D, main + antenna): %s ==" % cell)
     print("   waivers file: %s  [%s]" % (wfile if os.path.isfile(wfile) else "(none)",
                                          " ".join(sorted(waived)) or "-"))
     if not cat:
