@@ -16,7 +16,11 @@ from collections import Counter
 
 # repo root: $UPRJ_ROOT if set, else two levels up from this file (team_src/magic/)
 REPO = os.environ.get("UPRJ_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RUN_DRC = REPO + "/gf180mcu/gf180mcuD/libs.tech/klayout/tech/drc/run_drc.py"
+# The deck: the repo's own gf180mcu/ if present, else $PDK_ROOT (default /foss/pdks, as in
+# verify_cp.sh). gf180mcu/ is git-ignored, so a fresh clone does not have it.
+DECK = "/gf180mcuD/libs.tech/klayout/tech/drc/run_drc.py"
+DECKS = [REPO + "/gf180mcu" + DECK, (os.environ.get("PDK_ROOT") or "/foss/pdks") + DECK]
+RUN_DRC = next((p for p in DECKS if os.path.isfile(p)), None)
 
 def main():
     if len(sys.argv) != 2:
@@ -25,6 +29,8 @@ def main():
     gds = "%s/gds/%s.gds" % (REPO, cell)
     if not os.path.isfile(gds):
         print("FATAL: no layout %s" % gds, file=sys.stderr); return 3
+    if RUN_DRC is None:
+        print("FATAL: no DRC deck, looked for %s" % " and ".join(DECKS), file=sys.stderr); return 3
     wfile = "%s/team_src/magic/%s.waivers" % (REPO, cell)
     waived = set()
     if os.path.isfile(wfile):
@@ -46,6 +52,7 @@ def main():
             cat[it.findtext("category", "").strip("'\"")] += 1
 
     print("== KLayout signoff (variant D, main + antenna): %s ==" % cell)
+    print("   deck: %s" % RUN_DRC)
     print("   waivers file: %s  [%s]" % (wfile if os.path.isfile(wfile) else "(none)",
                                          " ".join(sorted(waived)) or "-"))
     if not cat:
