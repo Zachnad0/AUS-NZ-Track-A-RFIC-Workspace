@@ -186,8 +186,8 @@ sha256sum gds/chip_top.gds /tmp/rebuild/chip_top.gds
 Expected: `chip_merge` prints `WROTE /tmp/rebuild/chip_top.gds`, and `route_chip` exits 0.
 The XOR reports `bbox ... same`, **`TOTAL XOR 0.000 um2`** with no per-layer lines, and
 `labels A 529 B 529 IDENTICAL`. The committed file's sha256 is
-`93a802854f4f621fd4171355073ac4304e2194946a9f02df91726f0b80a80667` (since 2026-12-01); the
-rebuild's hash differs (timestamps).
+`33d9385590a012d2050657d3b171b747f34cdb10bf67a58601b6d171e4f513c3` (since 2026-12-10, when the
+REF_IN M4 antenna jumper went in); the rebuild's hash differs (timestamps).
 
 **PR_bndry (0/0) is exactly one box, (0,0)–(605,605), on `chip_top`** (Bailey's 11/30
 checklist). On 2026-12-01 `route_chip.py` began stripping the 0/0 box that each ESD diode cell
