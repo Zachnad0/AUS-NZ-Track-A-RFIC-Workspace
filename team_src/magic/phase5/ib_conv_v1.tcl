@@ -90,15 +90,30 @@ set S1x [lindex $::COUT(I1) 0] ; set S1my [lindex $::COUT(I1) 1]
 set S3x [lindex $::COUT(I3) 0]
 # OC: extend front-end OC M5 up into the cap M5 (top plate)
 vseg metal5 $xN2 [expr {$YP+700}] [expr {$ccy+400}] 44
-# G1: cap M4 (bottom) -> INV1 gate tie (M4 across, via down to M2)
-hseg metal4 [expr {$ccx+200}] $G1x [expr {$ccy+200}] $H
-via_m2m4 $G1x [expr {$ccy+200}]
+# FAB DRC (chip 06, Calibre) -- two rules on this cap, both fixed here at the source:
+#  MSLOT.9d  the top-plate M5 must cover the WHOLE MIM. The gencell's top plate is
+#            (ccx+200,ccy+200)-(ccx+1040,ccy+2040), inside the MIM (ccx+120,ccy+120)-
+#            (ccx+1120,ccy+2120); paint M5 over the full MIM. Its east edge is then
+#            210 iu (1.05 um) from the bottom-plate M5 strip.
+#  MIMTM.10  no via3 may touch the bottom-plate M4; that plate may connect ONLY up
+#            through via4. Both G1 routes used to leave the plate as M4 arms and drop
+#            through via3. They now leave on M5 from the gencell's own bottom-plate M5
+#            strip (centre x = ccx+1374, y ccy+57..ccy+2183; measured off the gencell),
+#            and come down by via4 onto a separate M4 pad over each via3.
+#            Both M5 routes stay 210 iu clear of the full top plate and off FuseTop
+#            (MIM + 40 iu). Netlist unchanged: G1 is still plate -> INV1 gate and RFB term-A.
+box values [expr {$ccx+120}] [expr {$ccy+120}] [expr {$ccx+1120}] [expr {$ccy+2120}] ; paint metal5
+set G1sx [expr {$ccx+1374}]
+# G1: cap bottom plate -> INV1 gate tie: M5 east off the strip, via4..via2 down to M2
+hseg metal5 $G1sx $G1x [expr {$ccy+200}] 44
+via_m2m5 $G1x [expr {$ccy+200}]
 # RFB serpentine terminals (both at bottom): term-A=G1 @ +376, term-B=S1 @ +1816
 set tAx [expr {$rfx+376}] ; set tBx [expr {$rfx+856}] ; set tY [expr {$rfy+212}]
 box values [expr {$rfx+189}] [expr {$rfy+189}] [expr {$rfx+563}] [expr {$rfy+235}] ; paint metal1
 box values [expr {$rfx+1629}] [expr {$rfy+189}] [expr {$rfx+2003}] [expr {$rfy+235}] ; paint metal1
-# term-A -> G1 on M4 down into the cap M4
-via_m1m4 $tAx $tY ; vseg metal4 $tAx [expr {$ccy+200}] $tY $H
+# term-A -> G1: M5 north off the strip, then west, via4..via1 down to the RFB terminal
+via_m1m5 $tAx $tY
+vseg metal5 $G1sx [expr {$ccy+200}] $tY 44 ; hseg metal5 $tAx $G1sx $tY 44
 # term-B -> S1 on M3: jog RIGHT to x3200 (clear of the cap x1500..2980) BEFORE descending,
 # so the S1 vertical never runs under the cap OC/M5 plate. Then down and to INV1 drain.
 via_m1m3 $tBx $tY ; hseg metal3 $tBx 3200 $tY $H

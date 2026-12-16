@@ -741,11 +741,32 @@ R.via_stack(chip, ly, 2, 4, 267.5, 328.0)                      # joins VSSD -- s
 # `Pins REF_IN_PU and VSSA are shorted`.
 chip.shapes(ly.layer(36, 0)).insert(pya.DText("REF_IN_PU", pya.DTrans(pya.DVector(498.845, 349.5))))
 print("(f) VSSD/VDDD/REF_IN + PU->VSSD, PD->VDDD landed on the 13-pin DEF fingers")
+
 print("   PHASE C via inventory (pitch %.2f um; DRM V*.2b array space 0.36):" % C_PITCH)
 for _k in sorted(C_CUTS):
     print("      %-14s %5d cut(s)" % (_k, C_CUTS[_k]))
 print("      %-14s %5d cut(s)  TOTAL (was 4 single cuts + a 40-finger comb)"
       % ("all PHASE C", sum(C_CUTS.values())))
+
+# --- LU.4a: second N-tap for CP_v1's PMOS well (fab DRC, chip 06) --------------------------
+# CP_v1's nwell, die (310,479.81)-(383.5,486.21), had ONE N-tap at die x363.52-363.88, and its
+# PMOS COMP starts at die x311.87: 51.6 um from the tap against a 50 um limit. A copy of that
+# tap goes just west of the well, in a 3 um nwell extension that merges with it, and an M1
+# strap ties it to the PMOS's west source finger (die x311.935-312.165), which is CP's VDD --
+# the same net as the existing tap. Worst PCOMP-to-tap distance is then ~28 um.
+# Measured clear: nothing on COMP, nwell, Nplus, contact or M1 in die x[304,310] here. The only
+# chip-level shapes are REF_IN's M2-M4 via stack at die x304.75-305.3 and its M2 at y483,
+# neither on a layer this tap uses. Same COMP/Nplus/contact/M1 geometry as the existing tap.
+# CORE coords (die - (100,255)).
+R.box(chip, ly, (21, 0), 207.00, 224.81, 210.00, 231.21)       # nwell extension, abuts the well
+R.box(chip, ly, (22, 0), 208.32, 225.26, 208.68, 230.76)       # N-tap COMP, 0.36 x 5.5
+R.box(chip, ly, (32, 0), 208.29, 225.23, 208.71, 230.79)       # Nplus, 0.03 over COMP
+for _k in range(11):                                           # contacts, 0.47 pitch
+    _y = 225.55 + 0.47 * _k
+    R.box(chip, ly, (33, 0), 208.39, _y, 208.61, _y + 0.22)
+R.box(chip, ly, R.METAL[1], 208.31, 225.295, 208.69, 230.76)   # M1 over the tap
+R.box(chip, ly, R.METAL[1], 208.31, 225.90, 212.165, 226.40)   # M1 strap -> CP VDD source finger
+print("LU.4a: CP_v1 PMOS-well N-tap #2 at die x308.32-308.68, strapped to CP VDD on M1")
 
 # --- PHASE 8 (g): CP_OUT to W22 (it was N01 in BH) --------------------------------------------
 # The last declared pin. Found MISSING by analysis/landing_check.py: CP_OUT was declared in
