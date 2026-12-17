@@ -595,11 +595,14 @@ R.hwire(chip, ly, 5, ISS_XR, -15.0, -60.0, w=10.0)
 R.vwire(chip, ly, 5, -60.0, ISS_YP, ISS_XR, w=10.0)            # riser, die x9.7-19.7
 R.hwire(chip, ly, 5, ISS_XR, -34.0, ISS_YP, w=10.0)            # bus over both clamp nodes
 R.box(chip, ly, (36, 0), -D_DX, 60.34, -82.0, 104.66)          # W20 finger-column plate
-d_arrays("ISS.pad", (2, 3, 4), -90.3, ISS_YP - 5.0, -82.0, ISS_YP + 5.0)
+# SERIES CUT (2026-12-17, Bailey #211 IO.*): the plate used to drop onto this bus through an
+# M2->M5 array at die x9.7-18 ("ISS.pad"). That array is GONE: the plate now reaches the bus only
+# through the rung-3 ballast (esd_rpoly_iss), so the pad-side net is the plate plus one M2 run to
+# the resistor terminal. The M5 bus still passes over the plate, on M5 only.
 chip.shapes(ly.layer(36, 10)).insert(pya.DText("ISS", pya.DTrans(pya.DVector(-D_DX + 0.5, ISS_YP))))
-print("(e) ISS: bus M2 5 / M4 10 / M5 10 um, cuts esc %s gap %s hop %s %s pad %s"
+print("(e) ISS: bus M2 5 / M4 10 / M5 10 um, cuts esc %s gap %s hop %s %s (plate via the ballast)"
       % ([D_CUTS["ISS.esc.v%d" % m] for m in (2, 3)], D_CUTS["ISS.gap.v4"], D_CUTS["ISS.hopE.v4"],
-         D_CUTS["ISS.hopW.v4"], [D_CUTS["ISS.pad.v%d" % m] for m in (2, 3, 4)]))
+         D_CUTS["ISS.hopW.v4"]))
 
 # --- PHASE 8 (f): VSSD, VDDD, REF_IN and the PU/PD ties -------------------------------------
 # Built against the 13-PIN DEF (padframe/A01/project_defs_13pin/), whose slot map was verified
@@ -800,7 +803,8 @@ R.via_stack(chip, ly, 2, 3, 192.0, 295.0)
 R.vwire(chip, ly, 3, 295.0, 330.0, 192.0, w=0.4)               # between the quad lanes
 R.hwire(chip, ly, 3, CPO_XR, 192.0, 330.0, w=0.4)              # die y585, above every quad lane
 R.vwire(chip, ly, 3, CPO_YP, 330.0, CPO_XR, w=0.4)             # south to the pad row
-R.via_stack(chip, ly, 2, 3, CPO_XR, CPO_YP)
+# SERIES CUT (2026-12-17, Bailey #211 IO.*): no via onto the plate here any more. The riser
+# carries on south to the rung-3 clamp node, and the plate reaches it only through esd_rpoly.
 R.box(chip, ly, (36, 0), -D_DX, 260.34, -82.0, 304.66)         # W22 finger-column plate
 chip.shapes(ly.layer(36, 10)).insert(pya.DText("CP_OUT", pya.DTrans(pya.DVector(-D_DX + 0.5, CPO_YP))))
 print("(g) CP_OUT: %.2f um to W22 (die y515.34-559.66), M3 0.4 um wide"
@@ -904,7 +908,7 @@ assert VARACT.width() * VARACT.height() < 15000.0, "DE.3: NDMY area cap"
 
 
 # =========================================================================================
-# RUNG 3 (B2): SECONDARY ESD -- IBIAS and ISS only. Die frame, painted AFTER the seat.
+# RUNG 3 (B2): SECONDARY ESD -- IBIAS, ISS and CP_OUT. Die frame, painted AFTER the seat.
 # =========================================================================================
 # TOPOLOGY IS THE ORGANIZERS', NOT THE PLAN OF RECORD'S. examples/pads_simulation/symbols/
 # io_secondary_3p3/io_secondary_3p3.sch puts BOTH clamp diodes on `to_gate` -- the CORE side
@@ -913,8 +917,10 @@ assert VARACT.width() * VARACT.height() < 15000.0, "DE.3: NDMY area cap"
 # diode_*_06v0 m=4 pj=106e-6) and clamps to DVDD/DVSS, the PADRING rails. Our job is to bound
 # the CORE-side node against VDDA/VSSA, which the primary structurally cannot do.
 #
-# ORDER ALONG THE NET: pad -> existing haul -> R (IBIAS only) -> clamp node -> block tap.
-# ISS gets NO series R by design: 50 ohm there costs 78.5 mV, ~8x the as-built 9.9 mV drop.
+# ORDER ALONG THE NET: pad -> R -> clamp node -> block tap, on all three pins (2026-12-17).
+# Bailey #211 (chip-06 fab DRC, IO.* rules): a device must not hang directly on a pad net, so
+# ISS (which had no R) and CP_OUT (which had no clamp at all) now carry the same network as
+# IBIAS, and the pad-side net touches ONLY the resistor's terminal.
 #
 # WHY THE VSSA STRAP EXISTS. The gencell guard ring is metallised but has NO PORT -- the cell
 # extracts with ZERO ports and its anode is emitted as `substrate`, because magic globalises
@@ -922,7 +928,7 @@ assert VARACT.width() * VARACT.height() < 15000.0, "DE.3: NDMY area cap"
 # gate 4 is STRUCTURALLY BLIND here (docs/verification.md 8.9). Measured, the return was
 # 96.47 um (IBIAS) / 49.85 um (ISS) of bare bulk silicon at 3250 ohm/sq -- of order 12.5 kohm
 # and 6.5 kohm. The 10 um straps replace that with ~2-4 ohm.
-for _n in ("esd_pd2nw", "esd_nd2ps", "esd_rpoly"):
+for _n in ("esd_pd2nw", "esd_nd2ps", "esd_rpoly", "esd_rpoly_iss"):
     _src = pya.Layout(); _src.read(os.path.join(REPO, "gds", "%s.gds" % _n))
     ly.create_cell(_n).copy_tree(_src.cell(_n))
 # EXACTLY ONE PR_bndry (Bailey, 2026-11-30 checklist). The two diode cells come out of
@@ -961,7 +967,7 @@ VIA1_ENC_MIN = 0.04   # what V1.3d / V1.4c actually key on -- asserted against, 
 # Which pins have had the array applied. Rung 3 lands ONE PIN PER COMMIT with a full gate on
 # each, so this tuple grows by one entry per commit rather than the whole clamp set moving at
 # once (Greg, 2026-08-29). A pin not listed keeps the original single-cut geometry EXACTLY.
-ESD_VIA_ARRAY = ("IBIAS", "ISS")
+ESD_VIA_ARRAY = ("IBIAS", "ISS", "CP_OUT")
 
 
 def _snap(v):
@@ -1115,10 +1121,15 @@ def esd_tabs(cellname, cx, cy, ring_idx, tab_out, dirs, tag,
     return vias, r_out, tab_far, ncut
 
 
-def esd_res_tabs(cellname, cx, cy, tag):
+def esd_res_tabs(cellname, cx, cy, tag, nets):
     """The ppolyf_u terminals are 0.23 um M1 strips -- the SAME via-can't-land problem as the
     diode tie rings, found the same way (measured, not assumed). Widen each terminal OUTWARD
-    in y, away from the poly body, and via up. Returns (bottom_via, top_via)."""
+    in y, away from the poly body, and via up. Returns (bottom_via, top_via).
+
+    VIA1 ROW (2026-12-17). Each terminal used to carry ONE via1 at its centre -- fine for the
+    240 uA IBIAS reference, not for ISS (up to 2.34 mA, 0.28 mA/cut). Every terminal now gets a
+    full-length row at VIA1_PITCH under an M2 strip the size of the widened M1 tab, the same
+    via1_grid as the plate arrays. nets = (bottom_net, top_net), recorded for the overrun check."""
     c = ly.cell(cellname)
     r = pya.Region(c.begin_shapes_rec(ly.layer(*EM1))); r.merge()
     strips = sorted([p for p in r.each_merged() if p.holes() == 0],
@@ -1141,11 +1152,16 @@ def esd_res_tabs(cellname, cx, cy, tag):
             % (tag, abs(far - inner_edge), VIA1_SZ))
         y0, y1 = (far, b.top) if s < 0 else (b.bottom, far)
         R.box(chip, ly, EM1, cx + b.left, cy + y0, cx + b.right, cy + y1)
+        R.box(chip, ly, EM2, cx + b.left, cy + y0, cx + b.right, cy + y1)
+        ESD_SEGS.append((nets[i], 2, pya.DBox(cx + b.left, cy + y0, cx + b.right, cy + y1)))
         vy = (far + inner_edge) / 2.0
-        R.box(chip, ly, EVIA1, cx - VIA1_SZ / 2, cy + vy - VIA1_SZ / 2,
-                               cx + VIA1_SZ / 2, cy + vy + VIA1_SZ / 2)
+        nx, ny, cuts = via1_grid(cx + b.left + VIA1_ENC, cy + y0 + VIA1_ENC,
+                                 cx + b.right - VIA1_ENC, cy + y1 - VIA1_ENC,
+                                 "%s %s" % (tag, ("bottom", "top")[i]))
+        ESD_CUTS["%s.%s" % (tag, ("bot", "top")[i])] = len(cuts)
         vias.append((cx, cy + vy))
-    print("   %-16s terminals widened to +-%.3f, frame_in %.3f" % (tag, 0.455, frame_in))
+    print("   %-16s terminals widened to +-%.3f, frame_in %.3f, via1 rows %d / %d"
+          % (tag, 0.455, frame_in, ESD_CUTS[tag + ".bot"], ESD_CUTS[tag + ".top"]))
     return vias[0], vias[1]
 
 def esd_m2_frame(cx, cy, ri, ro):
@@ -1203,7 +1219,7 @@ def esd_plate_bridge(cx, cy, cellname, tag, array=False):
           % (tag, shape[0], shape[1], tot, VIA1_PITCH, VIA1_ENC))
     return (cx + 5.5, cy + 5.5), tot
 
-print("phase 8 rung 3: secondary ESD, IBIAS + ISS")
+print("phase 8 rung 3: secondary ESD, IBIAS + ISS + CP_OUT")
 # ---- PLACEMENT IS DERIVED, NOT TRANSCRIBED -----------------------------------------------
 # Each device is anchored by its intended LOWER-LEFT corner in the die frame; the instance
 # origin is computed from the cell's MEASURED bbox at build time. Transcribed centres would
@@ -1218,10 +1234,19 @@ ESD_PLACE = {                       # tag: (cell, lower-left x, lower-left y)
     "IB_R":  ("esd_rpoly",  20.00, 213.00),
     "IS_D1": ("esd_pd2nw",  20.00, 323.00),
     "IS_D2": ("esd_nd2ps",  50.00, 323.00),
+    # ISS ballast (2026-12-17): the short W16/L2.4 cell, in the free strip NORTH of IS_D1 and
+    # still inside the W21 band (top 359.66). Pad side is its TOP terminal, clamp side BOTTOM.
+    "IS_R":  ("esd_rpoly_iss", 20.00, 350.00),
+    # CP_OUT (2026-12-17): the IBIAS arrangement moved into the W22 band (y515.34-559.66), R at
+    # x20 -- 2 um off the plate, as IBIAS -- so the pad-side net is the plate plus a 2 um stub.
+    "CP_R":  ("esd_rpoly",  20.00, 516.00),
+    "CP_D1": ("esd_pd2nw",  38.00, 516.00),
+    "CP_D2": ("esd_nd2ps",  66.00, 516.00),
 }
 RING_LEG_X, RING_BOT_Y = GX_L + DX, GY_BOT + DY     # ring left-leg / bottom-strap centrelines, die
 # the free blocks these must stay inside: clear of the ring in y (IB) and in x (IS)
-ESD_BLOCK = {"IB": (18.0, 200.0, 100.0, 237.5), "IS": (18.0, 310.0, 75.0, 367.0)}
+ESD_BLOCK = {"IB": (18.0, 200.0, 100.0, 237.5), "IS": (18.0, 310.0, 75.0, 367.0),
+             "CP": (18.0, 515.34, 100.0, 559.66)}    # CP: the W22 pin band, measured empty
 ESD_POS, ESD_BOX = {}, {}
 for _tag, (_cell, _llx, _lly) in ESD_PLACE.items():
     _bb = ly.cell(_cell).dbbox()
@@ -1245,7 +1270,8 @@ for _a in ESD_BOX:
         ax0, ay0, ax1, ay1 = ESD_BOX[_a]; bx0, by0, bx1, by1 = ESD_BOX[_b]
         assert not (ax0 < bx1 and bx0 < ax1 and ay0 < by1 and by0 < ay1),             "ESD %s and %s overlap" % (_a, _b)
 IB_D1, IB_D2, IB_R = ESD_POS["IB_D1"], ESD_POS["IB_D2"], ESD_POS["IB_R"]
-IS_D1, IS_D2       = ESD_POS["IS_D1"], ESD_POS["IS_D2"]
+IS_D1, IS_D2, IS_R = ESD_POS["IS_D1"], ESD_POS["IS_D2"], ESD_POS["IS_R"]
+CP_D1, CP_D2, CP_R = ESD_POS["CP_D1"], ESD_POS["CP_D2"], ESD_POS["CP_R"]
 
 # ---- tie-ring tabs. nd2ps gets 4 (outward is free); pd2nw RING A gets 2 (it is boxed in by
 # RING B with only 0.58 um, so each tab is a thin-margin structure -- fewer is safer).
@@ -1254,7 +1280,8 @@ IS_D1, IS_D2       = ESD_POS["IS_D1"], ESD_POS["IS_D2"]
 # M2 spacing. The nd2ps beside it provides the substrate strap and they share one substrate.
 ESD_TABVIA = {}
 ESD_CUTS = {}      # tag -> via1 cuts drawn, for the attribution report
-for _tag, _c, _p in (("IBIAS.nd2ps", "esd_nd2ps", IB_D2), ("ISS.nd2ps", "esd_nd2ps", IS_D2)):
+for _tag, _c, _p in (("IBIAS.nd2ps", "esd_nd2ps", IB_D2), ("ISS.nd2ps", "esd_nd2ps", IS_D2),
+                     ("CP_OUT.nd2ps", "esd_nd2ps", CP_D2)):
     # nd2ps ONLY. The arm widening grows from 1.2 um to 16 um, which is real new M1; pd2nw
     # RING A is deliberately left alone (0.295 um to RING B -- holding that over 16 um is a
     # bad trade for a return path). Greg, 2026-08-29.
@@ -1265,7 +1292,8 @@ for _tag, _c, _p in (("IBIAS.nd2ps", "esd_nd2ps", IB_D2), ("ISS.nd2ps", "esd_nd2
     ESD_TABVIA[_tag] = dict(zip(("N", "S", "E", "W"), _v))
     ESD_CUTS[_tag + ".ring"] = _n
     esd_m2_frame(_p[0], _p[1], 11.00, 12.70)
-for _tag, _c, _p in (("IBIAS.pd2nw", "esd_pd2nw", IB_D1), ("ISS.pd2nw", "esd_pd2nw", IS_D1)):
+for _tag, _c, _p in (("IBIAS.pd2nw", "esd_pd2nw", IB_D1), ("ISS.pd2nw", "esd_pd2nw", IS_D1),
+                     ("CP_OUT.pd2nw", "esd_pd2nw", CP_D1)):
     _v, _ro, _tf, _n = esd_tabs(_c, _p[0], _p[1], 0, 0.285, ("E", "W"), _tag)
     ESD_TABVIA[_tag] = dict(zip(("E", "W"), _v))
     ESD_CUTS[_tag + ".ring"] = _n
@@ -1328,10 +1356,10 @@ def esd_check_segments(devboxes):
     assert not bad, "ESD segment overrun reaches a foreign net: " + "; ".join(bad)
     print("   ESD segment check: %d segments, 0 cross-net overruns" % len(ESD_SEGS))
 
-_rb, _rt = esd_res_tabs("esd_rpoly", IB_R[0], IB_R[1], "IBIAS.rpoly")
+_rb, _rt = esd_res_tabs("esd_rpoly", IB_R[0], IB_R[1], "IBIAS.rpoly", ("IBIAS.pad", "IBIAS"))
 IB_RISER = (36.0, 237.5)      # die: bottom end of the M3 riser that carries on to the block tap (D pin centre y)
 # PAD PLATE -> resistor BOTTOM terminal. This M2 run is now the ONLY thing the pad touches.
-eseg("IBIAS", 2, 18.0, _rb[1], _rb[0], _rb[1], 1.0)
+eseg("IBIAS.pad", 2, 18.0, _rb[1], _rb[0], _rb[1], 1.0)
 # CORE side: resistor TOP -> clamp node -> both diodes -> up onto the riser bottom
 ESD_CUTS["IBIAS.pd2nw.plates"] = esd_plate_bridge(
     IB_D1[0], IB_D1[1], "esd_pd2nw", "IBIAS.pd2nw", "IBIAS" in ESD_VIA_ARRAY)[1]
@@ -1382,16 +1410,15 @@ print("   IBIAS VSSA strap: M2 10 um (%.2f,%.2f) -> GND ring die y%.2f  [extends
 # vote. Demote the tap label to 36/10 -> 36/0, which the magic tech maps to `labels allm2
 # noport`: it stays in the GDS and stays visible to a text scrape, it simply stops competing
 # for a port name. Exactly the mechanism used for VSSD in f31d594, applied one level down.
-# ---- ISS: NO series ballast, by design ---------------------------------------------------
-# 50 ohm on ISS would cost 78.5 mV at the 1.24-1.57 mA tail current -- about 15x the whole
-# engineered strap budget -- and ISS is the VCO TAIL RETURN, not a signal. So pad node and
-# clamp node are ONE low-impedance M5/M4 bus and the clamp taps it directly. Nothing splits
-# the ISS net, so unlike IBIAS there is no duplicate-port-label to resolve and landing_check
-# keeps its BLOCK-side seed: the flood has no series device to cross.
-# RELOCATED into the W20 pin band (DEF pin y315.340-359.660). The clamp node routing is
-# GONE: the ISS M5 bus (die y332.5-342.5, x9.7-71) passes directly OVER both plate bridges, so
-# the node is two via arrays straight down instead of an M5 tap plus ~45 um of 0.4 um M3.
-# Verified M5 is present at both via points before this was written.
+# ---- ISS: series ballast, then the clamp on the bus -------------------------------------
+# HISTORY: until 2026-12-17 ISS had NO ballast (50 ohm = 78.5 mV at the old tail estimate) and
+# the pad dropped straight onto the M5 bus the clamp taps. Bailey #211 (IO.*) flags exactly
+# that: the diodes sat directly on the pad net. Now: PAD -> esd_rpoly_iss -> bus {D1, D2} ->
+# riser -> vco. The short cell (W16/L2.4, 0.15 sq: 52.5 ohm of body, 60.2 ohm typ / 70.7 ohm res_ss in ngspice with the ends) keeps
+# the pad above the bench sink's 0.8 V minimum at 2.0x (Greg, 2026-12-17; drop table in the
+# commit). The cut is in phase 8 (e): the "ISS.pad" M2->M5 array is gone.
+# The clamp node routing is the bus itself: the ISS M5 bus (die y332.5-342.5, x9.7-71) passes
+# directly OVER both plate bridges, so the node is two via arrays straight down.
 ESD_CUTS["ISS.pd2nw.plates"] = esd_plate_bridge(
     IS_D1[0], IS_D1[1], "esd_pd2nw", "ISS.pd2nw", "ISS" in ESD_VIA_ARRAY)[1]
 ESD_CUTS["ISS.nd2ps.plates"] = esd_plate_bridge(
@@ -1421,12 +1448,64 @@ _isv = ESD_TABVIA["ISS.pd2nw"]["W"]
 eseg("VDDA", 4, 47.5, _isv[1], _isv[0], _isv[1], 3.0)
 R.via_stack(chip, ly, 2, 4, _isv[0], _isv[1])
 
+# BALLAST. Top terminal = pad side: one M2 run west onto the W21 plate (die x0-18). Bottom
+# terminal = bus side: its M2 tab strip widens into a landing plate x21-34, y347.0-350.6 (0.39
+# um above IS_D1's VDDA M2 frame, top 346.61) and M2->M5 arrays take it up; the M5 plate runs
+# south to y342.5 and merges into the bus. M3 ends at x34, 1.8 um from the IBIAS M3 riser x36.
+_irb, _irt = esd_res_tabs("esd_rpoly_iss", IS_R[0], IS_R[1], "ISS.rpoly", ("ISS", "ISS.pad"))
+eseg("ISS.pad", 2, 18.0, _irt[1], _irt[0], _irt[1], 1.0)
+IS_RL = (21.0, 347.0, 34.0, 350.6)                       # bus-side landing window, die
+assert IS_RL[1] - (IS_D1[1] + 11.50) >= M4_SPACE, "ISS ballast landing too close to the D1 VDDA frame"
+assert _irb[1] < IS_RL[3] and _irt[1] - 0.5 > IS_RL[3] + M4_SPACE, "ISS ballast landing misses its terminal"
+d_arrays("ISS.nodeR", (2, 3, 4), *IS_RL)
+R.box(chip, ly, R.METAL[5], IS_RL[0], IS_BUS_Y + 5.0, IS_RL[2], IS_RL[3])   # M5 into the bus
+for _m in (2, 3, 4, 5):
+    ESD_SEGS.append(("ISS", _m, pya.DBox(IS_RL[0] - M4_SPACE, IS_RL[1] - M4_SPACE,
+                                         IS_RL[2] + M4_SPACE, IS_RL[3] + M4_SPACE)))
+print("   ISS ballast: esd_rpoly_iss W16/L2.4, pad M2 (18.0,%.3f), bus arrays M2->M5 %s"
+      % (_irt[1], [D_CUTS["ISS.nodeR.v%d" % m] for m in (2, 3, 4)]))
+
 # VSSA strap, same overrun-aware start as IBIAS
 assert (IS_D2[0] + 13.0) - 5.0 > IS_D2[0] + 6.5 + 1.0, "ISS VSSA strap would reach the plate bridge"
 eseg("VSSA", 2, IS_D2[0] + 13.0, IS_D2[1], RING_LEG_X, IS_D2[1], 10.0)
 R.via_stack(chip, ly, 2, 5, RING_LEG_X, IS_D2[1])
 print("   ISS   VSSA strap: M2 10 um (%.2f,%.2f) -> GND ring die x%.2f  [extends to %.2f]"
       % (IS_D2[0] + 13.0, IS_D2[1], RING_LEG_X, IS_D2[0] + 13.0 - 5.0))
+
+# ---- CP_OUT: the IBIAS network, in the W22 band (2026-12-17, Bailey #211) -----------------
+# PAD -> esd_rpoly (W16/L4) -> clamp node {D1 to VDDA, D2 from VSSA} -> the existing M3 riser at
+# die x10 -> CP_v1.CP_OUT. Phase 8 (g) no longer drops the riser onto the plate.
+_crb, _crt = esd_res_tabs("esd_rpoly", CP_R[0], CP_R[1], "CP_OUT.rpoly", ("CP_OUT.pad", "CP_OUT"))
+eseg("CP_OUT.pad", 2, 18.0, _crb[1], _crb[0], _crb[1], 1.0)      # plate -> R bottom, all it touches
+ESD_CUTS["CP_OUT.pd2nw.plates"] = esd_plate_bridge(
+    CP_D1[0], CP_D1[1], "esd_pd2nw", "CP_OUT.pd2nw", "CP_OUT" in ESD_VIA_ARRAY)[1]
+ESD_CUTS["CP_OUT.nd2ps.plates"] = esd_plate_bridge(
+    CP_D2[0], CP_D2[1], "esd_nd2ps", "CP_OUT.nd2ps", "CP_OUT" in ESD_VIA_ARRAY)[1]
+CP_CY = CP_D2[1]                                  # clamp-node y, inside BOTH plate bridges
+CP_RISER = (CPO_XR + D_DX, CPO_YP + D_DY)         # die (10.0, 537.5): bottom of the phase 8 (g) riser
+for _c in (CP_D1, CP_D2):
+    assert abs(CP_CY - _c[1]) <= 6.5 - 0.5, "CP_OUT clamp-node y outside the plate bridge of %r" % (_c,)
+evia("CP_OUT", _crt[0], _crt[1], 2, 3)
+for _c in (CP_D1, CP_D2):
+    evia("CP_OUT", _c[0], CP_CY, 2, 3)
+eseg("CP_OUT", 3, _crt[0], _crt[1], _crt[0], CP_CY, 0.4, horiz=False)
+eseg("CP_OUT", 3, CP_RISER[0], CP_CY, CP_D2[0], CP_CY, 0.4)
+eseg("CP_OUT", 3, CP_RISER[0], CP_CY, CP_RISER[0], CP_RISER[1], 0.4, horiz=False)
+print("   CP_OUT clamp node: R %.3f/%.3f -> D1 %.2f -> D2 %.2f at y%.2f -> riser (%.1f,%.1f)"
+      % (_crb[1], _crt[1], CP_D1[0], CP_D2[0], CP_CY, CP_RISER[0], CP_RISER[1]))
+# VDDA: the M4 riser (die x46, top y455.5) is extended north to D1's W-tab row, then a short
+# hop west onto the tab -- the IBIAS feed, 315 um further up.
+_cpv = ESD_TABVIA["CP_OUT.pd2nw"]["W"]
+eseg("VDDA", 4, VDDA_XR + D_DX, 454.0, VDDA_XR + D_DX, _cpv[1], 3.0, horiz=False)
+eseg("VDDA", 4, 47.5, _cpv[1], _cpv[0], _cpv[1], 3.0)
+evia("VDDA", _cpv[0], _cpv[1], 2, 4)
+# VSSA: D2's M2 frame east side (x88.3-90.0) already lies under the ring's west leg (M5
+# x82.5-97.5), so the strap is the ISS one: 10 um M2 from cx+13 to the leg centreline.
+assert (CP_D2[0] + 13.0) - 5.0 > CP_D2[0] + 6.5 + 1.0, "CP_OUT VSSA strap would reach the plate bridge"
+eseg("VSSA", 2, CP_D2[0] + 13.0, CP_D2[1], RING_LEG_X, CP_D2[1], 10.0)
+R.via_stack(chip, ly, 2, 5, RING_LEG_X, CP_D2[1])
+print("   CP_OUT VSSA strap: M2 10 um (%.2f,%.2f) -> GND ring die x%.2f  [extends to %.2f]"
+      % (CP_D2[0] + 13.0, CP_D2[1], RING_LEG_X, CP_D2[0] + 13.0 - 5.0))
 
 # DELETING WHILE ITERATING shapes(...).each() CORRUPTS THE TRAVERSAL. A first version of this
 # deleted inside the loop; with one shape it happened to work, with several it removed EVERY
@@ -1459,6 +1538,13 @@ def demote_labels(name, keep_at=None, lay=36):
 _n = demote_labels("IBIAS", keep_at=(0.5, 237.5))     # D pad-label position, rebuilt with the IBIAS row
 assert _n == 1, "expected exactly 1 non-pad IBIAS 36/10 label to demote, found %d" % _n
 print("   IBIAS: demoted %d block-tap label 36/10 -> 36/0" % _n)
+# Same split, same fix, for the two new ballasts: vco's ISS text (36/10, die 496,315) and
+# CP_v1's CP_OUT text (46/10, die 372,470) sit on the CORE side of their resistors now.
+_n = demote_labels("ISS", keep_at=(0.5, 337.5))
+assert _n == 1, "expected exactly 1 non-pad ISS 36/10 label to demote, found %d" % _n
+_m = demote_labels("CP_OUT", lay=46)
+assert _m == 1, "expected exactly 1 CP_OUT 46/10 block-tap label to demote, found %d" % _m
+print("   ISS / CP_OUT: demoted %d / %d block-tap label(s) to datatype 0" % (_n, _m))
 
 def delete_labels(name, lay):
     """Remove <lay>/10 AND <lay>/0 texts for `name` entirely."""

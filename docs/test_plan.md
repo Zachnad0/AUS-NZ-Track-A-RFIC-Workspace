@@ -49,8 +49,12 @@ Not available at any pad: `I_P` (internal, feeds `PFD.FB`), the PFD's `UP`/`DOWN
 IBIAS generator's outputs `VGP`/`VGN`/`IB_DIV2` (`docs/pins.md` §1;
 `docs/layout-review-sep01.md` §4.6.1).
 
-**ESD handling.** Secondary clamps exist on `IBIAS` and `ISS` only. `VTUNE`, `CP_OUT`, `I_N`,
-`Q_P` and `Q_N` have none, and no ESD simulation of any kind has been run (`docs/pins.md` §2).
+**ESD handling.** Secondary clamps (series `ppolyf_u`, then diodes to `VDDA` / from `VSSA`) exist
+on `IBIAS`, `ISS` and `CP_OUT` (the last two since 2026-12-17). `VTUNE`, `I_N`, `Q_P` and `Q_N`
+have none, and no ESD simulation of any kind has been run (`docs/pins.md` §2). The `ISS`
+ballast is about 60 ohm (typ; 71 ohm at the high-resistance corner), so the `ISS` **pad** sits
+up to 168 mV below the tail node at 2.0x: the worst-case pad voltage is about 0.84 V, still above
+the 0.8 V sink minimum below.
 
 ## 3. Supply and bias conditions
 

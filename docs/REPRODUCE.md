@@ -187,10 +187,13 @@ sha256sum gds/chip_top.gds /tmp/rebuild/chip_top.gds
 Expected: `chip_merge` prints `WROTE /tmp/rebuild/chip_top.gds`, and `route_chip` exits 0.
 The XOR reports `bbox ... same`, **`TOTAL XOR 0.000 um2`** with no per-layer lines, and
 `labels A 529 B 529 IDENTICAL`. The committed file's sha256 is
-`78ac0ae5b21713182e51d2950dad2335dd45ec869dfbb7f2af890fb0b0e77290` (since 2026-12-17, when
-VSSD, REF_IN_PU and REF_IN_PD became chip_top ports behind three `rm2` tie resistors;
-`team_src/magic/analysis/def_ports_check.py` checks every DEF pin is a golden port); the
-rebuild's hash differs (timestamps).
+`ba3e981530473681b3008bc14bd02b1a24accf4e87a3cb08914f9812aa3c7d90` (since 2026-12-17, when
+ISS and CP_OUT got the IBIAS secondary-ESD network, PAD -> ppolyf_u -> clamp node -> core, for
+Bailey #211's IO.* markers; `team_src/magic/analysis/io_comp_check.py` checks that no analog pad
+net touches COMP, and `pad_side_devices.py` that each ballasted pad net reaches exactly one
+`ppolyf_u` terminal. Before that, `78ac0ae5…`, when VSSD, REF_IN_PU and REF_IN_PD became chip_top
+ports behind three `rm2` tie resistors; `team_src/magic/analysis/def_ports_check.py` checks every
+DEF pin is a golden port); the rebuild's hash differs (timestamps).
 
 **PR_bndry (0/0) is exactly one box, (0,0)–(605,605), on `chip_top`** (Bailey's 11/30
 checklist). On 2026-12-01 `route_chip.py` began stripping the 0/0 box that each ESD diode cell
@@ -276,8 +279,14 @@ done
 
 | Runner | Devices (layout / source) | Nets | Verdict |
 |---|---|---|---|
-| stock `7d1f5ef` | 16 / 21 | 21 / 25 | **Top level cell failed pin matching**: the 2 `tm11k` and the 3 `rm2` are not extracted |
-| `7d1f5ef` + `rm5.diff` | 13 / 13 | 23 / 23 | **Circuits match uniquely**: exit 5, a black-box warning only; 14/14 ports paired, no pin shorts |
+| stock `7d1f5ef` | 20 / 25 | 23 / 27 | **Top level cell failed pin matching**: the 2 `tm11k` and the 3 `rm2` are not extracted |
+| `7d1f5ef` + `rm5.diff` | 17 / 17 | 25 / 25 | **Circuits match uniquely**: exit 5, a black-box warning only; 14/14 ports paired, no pin shorts |
+
+Counts as of 2026-12-17 (ISS / CP_OUT secondary ESD: +2 resistors, +2 diodes, +2 clamp-node
+nets, `ISS_C` and `CP_OUT_C`). Before that: stock 16 / 21, 21 / 25; `rm5` 13 / 13, 23 / 23.
+After the `rm5` run, `python3 team_src/magic/analysis/pad_side_devices.py` reads
+`/tmp/dlvs_rm5/ext/chip_top.layout.spice` and must print `RESULT: PASS`: IBIAS, ISS and CP_OUT
+each reach exactly one `ppolyf_u` terminal.
 
 The stock failure is the open `RESDEF` reader bug, which is still unfixed upstream. Since
 2026-12-17 it also hits the three `rm2` pin ties (`VSSD`-`VSSA`, `REF_IN_PU`-`VSSD`,

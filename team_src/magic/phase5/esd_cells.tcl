@@ -20,6 +20,8 @@ drc off
 snap internal
 
 set GDSDIR /foss/designs/AUS-NZ-integration/gds
+# ESD_GDSDIR redirects the output (regenerate into scratch, compare, copy only what changed).
+if {[info exists env(ESD_GDSDIR)]} { set GDSDIR $env(ESD_GDSDIR) }
 
 # One GDS per cell. A single-library wrapper was tried first and abandoned: `getcell` resolves
 # against .mag files on disk and does not populate a wrapper reliably in batch, which produced
@@ -45,7 +47,11 @@ dict set q w 10 ; dict set q l 10 ; dict set q area 100 ; dict set q peri 40
 dict set q nx 2 ; dict set q ny 2 ; dict set q doverlap 1
 mk esd_nd2ps diode_nd2ps_03v3 $q
 
-# --- series ballast resistor (IBIAS only; ISS deliberately has none) ----------------------
+# --- series ballast resistors ------------------------------------------------------------
+# esd_rpoly (W16/L4, 0.25 sq, ~87.5 ohm typ) on IBIAS and CP_OUT. esd_rpoly_iss (W16/L2.4,
+# 0.15 sq, 52.5 ohm of body at 350 ohm/sq, 60.2 ohm typ with the ends) on ISS only: ISS carries the whole VCO tail (up to
+# 2.34 mA at 2.0x), and the full-length resistor would drop the pad below the bench sink's
+# 0.8 V minimum. Shortened, not widened, so the cell keeps the organizers' W (Greg, 2026-12-17).
 # GUARD RING OFF. ppolyf_u_defaults sets glc/grc = 1, which draws an N-WELL guard ring
 # (130.389 um2 of nwell) with N+ taps around the resistor. Nothing ties that well, so it
 # extracts as an isolated `w_...#` node -- the resistor's bulk pin lands on a FLOATING WELL.
@@ -59,6 +65,8 @@ set r [gf180mcu::ppolyf_u_defaults]
 dict set r w 16 ; dict set r l 4
 dict set r guard 0        ;# res_draw's own flag -- glc/grc are the CONTACT flags
 mk esd_rpoly ppolyf_u $r
+dict set r l 2.4
+mk esd_rpoly_iss ppolyf_u $r
 
-puts "WROTE $GDSDIR/esd_{pd2nw,nd2ps,rpoly}.gds"
+puts "WROTE $GDSDIR/esd_{pd2nw,nd2ps,rpoly,rpoly_iss}.gds"
 quit -noprompt

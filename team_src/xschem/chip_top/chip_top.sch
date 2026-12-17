@@ -16,7 +16,7 @@ C {lab_pin.sym} -120 100 0 0 {name=l5 lab=VSSA}
 C {CP_v1.sym} 600 0 0 0 {name=x_cp_v1}
 C {lab_pin.sym} 480 -120 0 0 {name=l6 lab=UP}
 C {lab_pin.sym} 480 -80 0 0 {name=l7 lab=DOWN}
-C {lab_pin.sym} 480 -40 0 0 {name=l8 lab=CP_OUT}
+C {lab_pin.sym} 480 -40 0 0 {name=l8 lab=CP_OUT_C}
 C {lab_pin.sym} 480 0 0 0 {name=l9 lab=VDDA}
 C {lab_pin.sym} 480 40 0 0 {name=l10 lab=VSSA}
 C {lab_pin.sym} 480 80 0 0 {name=l11 lab=VGP}
@@ -44,7 +44,7 @@ C {lab_pin.sym} 2280 -60 0 0 {name=l29 lab=VCO_OUTP}
 C {lab_pin.sym} 2280 -20 0 0 {name=l30 lab=VCO_OUTN}
 C {lab_pin.sym} 2280 20 0 0 {name=l31 lab=VSSA}
 C {lab_pin.sym} 2280 60 0 0 {name=l32 lab=VTUNE}
-C {lab_pin.sym} 2280 100 0 0 {name=l33 lab=ISS}
+C {lab_pin.sym} 2280 100 0 0 {name=l33 lab=ISS_C}
 C {symbols/ppolyf_u.sym} -300 600 0 0 {name=R_ESD_IBIAS model=ppolyf_u spiceprefix=X W=16e-6 L=4e-6 m=1}
 C {lab_pin.sym} -300 570 0 0 {name=e0_P lab=IBIAS}
 C {lab_pin.sym} -300 630 0 0 {name=e0_M lab=IBIAS_C}
@@ -55,12 +55,26 @@ C {lab_pin.sym} 0 630 0 0 {name=e1_m lab=VDDA}
 C {symbols/diode_nd2ps_03v3.sym} 300 600 0 0 {name=D_ESD_IBIAS_N model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4}
 C {lab_pin.sym} 300 570 0 0 {name=e2_p lab=VSSA}
 C {lab_pin.sym} 300 630 0 0 {name=e2_m lab=IBIAS_C}
-C {symbols/diode_pd2nw_03v3.sym} 600 600 0 0 {name=D_ESD_ISS_P model=diode_pd2nw_03v3 r_w=10u r_l=10u m=4}
-C {lab_pin.sym} 600 570 0 0 {name=e3_p lab=ISS}
-C {lab_pin.sym} 600 630 0 0 {name=e3_m lab=VDDA}
-C {symbols/diode_nd2ps_03v3.sym} 900 600 0 0 {name=D_ESD_ISS_N model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4}
-C {lab_pin.sym} 900 570 0 0 {name=e4_p lab=VSSA}
-C {lab_pin.sym} 900 630 0 0 {name=e4_m lab=ISS}
+C {symbols/ppolyf_u.sym} 600 600 0 0 {name=R_ESD_ISS model=ppolyf_u spiceprefix=X W=16e-6 L=2.4e-6 m=1}
+C {lab_pin.sym} 600 570 0 0 {name=e3_P lab=ISS}
+C {lab_pin.sym} 600 630 0 0 {name=e3_M lab=ISS_C}
+C {lab_pin.sym} 580 600 0 0 {name=e3_B lab=VSSA}
+C {symbols/diode_pd2nw_03v3.sym} 900 600 0 0 {name=D_ESD_ISS_P model=diode_pd2nw_03v3 r_w=10u r_l=10u m=4}
+C {lab_pin.sym} 900 570 0 0 {name=e4_p lab=ISS_C}
+C {lab_pin.sym} 900 630 0 0 {name=e4_m lab=VDDA}
+C {symbols/diode_nd2ps_03v3.sym} 1200 600 0 0 {name=D_ESD_ISS_N model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4}
+C {lab_pin.sym} 1200 570 0 0 {name=e5_p lab=VSSA}
+C {lab_pin.sym} 1200 630 0 0 {name=e5_m lab=ISS_C}
+C {symbols/ppolyf_u.sym} 1500 600 0 0 {name=R_ESD_CP_OUT model=ppolyf_u spiceprefix=X W=16e-6 L=4e-6 m=1}
+C {lab_pin.sym} 1500 570 0 0 {name=e6_P lab=CP_OUT}
+C {lab_pin.sym} 1500 630 0 0 {name=e6_M lab=CP_OUT_C}
+C {lab_pin.sym} 1480 600 0 0 {name=e6_B lab=VSSA}
+C {symbols/diode_pd2nw_03v3.sym} 1800 600 0 0 {name=D_ESD_CP_OUT_P model=diode_pd2nw_03v3 r_w=10u r_l=10u m=4}
+C {lab_pin.sym} 1800 570 0 0 {name=e7_p lab=CP_OUT_C}
+C {lab_pin.sym} 1800 630 0 0 {name=e7_m lab=VDDA}
+C {symbols/diode_nd2ps_03v3.sym} 2100 600 0 0 {name=D_ESD_CP_OUT_N model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4}
+C {lab_pin.sym} 2100 570 0 0 {name=e8_p lab=VSSA}
+C {lab_pin.sym} 2100 630 0 0 {name=e8_m lab=CP_OUT_C}
 C {symbols/rm2.sym} -300 900 0 0 {name=R_TIE_VSSD W=3e-6 L=1e-6 model=rm2 spiceprefix=X m=1}
 C {lab_pin.sym} -300 870 0 0 {name=t0_P lab=VSSD}
 C {lab_pin.sym} -300 930 0 0 {name=t0_M lab=VSSA}

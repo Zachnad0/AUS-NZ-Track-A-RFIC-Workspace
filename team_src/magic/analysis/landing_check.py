@@ -68,7 +68,12 @@ SEED = {
     "I_P":       (435.18, 340.27, "M1", "DIV2 I_P output tap"),
     "Q_P":       (435.18, 251.92, "M1", "DIV2 Q_P output tap"),
     "VTUNE":     (558.68, 266.70, "M1", "vco TUNE gate pad"),
-    "ISS":       (595.84, 260.33, "M2", "vco ISS tail strap"),
+    # 2026-12-17 (Bailey #211): ISS and CP_OUT are ballasted like IBIAS now, so their seeds
+    # move to the PAD side too, at the far end of the pad island: the resistor's pad-side
+    # terminal row (route_chip.py esd_res_tabs). ISS's pad side is the TOP terminal of
+    # esd_rpoly_iss, CP_OUT's the BOTTOM terminal of its esd_rpoly. Die coordinates, + the
+    # same +100 x pre-cancel as IBIAS.
+    "ISS":       (28.30 + 100.0, 353.77, "M2", "ISS pad side of the series ballast"),
     # RUNG 3: IBIAS now has a SERIES ballast resistor between the pad and the block tap, so
     # the net is two metal islands and a metal flood from the block tap cannot reach the pad
     # (it read 0/8 fingers). The question this tool exists to answer -- "does the haul REACH
@@ -87,13 +92,14 @@ SEED = {
     "VDDD":      (380.00, 388.00, "M5", "VDDD M5 bus"),
     "VSSA":      (400.00, 190.00, "M5", "GND ring, bottom segment"),
     "REF_IN":    (410.28, 457.60, "M3", "PFD REF pin"),
-    "CP_OUT":    (472.25, 415.41, "M4", "CP_v1 CP_OUT M4 stub"),
+    "CP_OUT":    (28.30 + 100.0, 516.25, "M2", "CP_OUT pad side of the series ballast"),
 }
+PAD_SIDE = ("IBIAS", "ISS", "CP_OUT")   # seeded in the die frame on the pad island: no seat shift
 # D BLOCK: the values above are in the BH seat (die = core + 200). The core moved by the seat
 # below, so every core-owned seed moves with it. IBIAS's +100.0 cancels that shift in x, and
 # its y is already the clamp's: it is pad-side and does not move with the core.
 SEAT_SHIFT = (-100.0, 55.0)         # route_chip.py DX, DY minus the BH 200, 200
-SEED = {_n: (_v[0] + SEAT_SHIFT[0], _v[1] + (0.0 if _n == "IBIAS" else SEAT_SHIFT[1]), _v[2], _v[3])
+SEED = {_n: (_v[0] + SEAT_SHIFT[0], _v[1] + (0.0 if _n in PAD_SIDE else SEAT_SHIFT[1]), _v[2], _v[3])
         for _n, _v in SEED.items()}
 # Nets that share another net's flood (same electrical node) -- checked against that flood.
 ALIAS = {"VSSD": "VSSA", "REF_IN_PU": "VSSA", "REF_IN_PD": "VDDD"}

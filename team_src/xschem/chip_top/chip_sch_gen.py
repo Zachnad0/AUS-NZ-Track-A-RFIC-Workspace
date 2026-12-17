@@ -49,10 +49,10 @@ DIRS = {  # pin directions (cosmetic in a black box, but set them sensibly)
 # current stays controllable off-chip. (vco.GND -- the nfet-bulk/substrate return -- stays GND.)
 NETMAP = {
     "PFD_lib":      {"REF": "REF_IN", "FB": "I_P", "UP": "UP", "DOWN": "DOWN", "VDD": "VDDD", "VSS": "VSSA"},
-    "CP_v1":        {"UP": "UP", "DOWN": "DOWN", "CP_OUT": "CP_OUT", "VDD": "VDDA", "VSS": "VSSA", "VGP": "VGP", "VGN": "VGN"},
+    "CP_v1":        {"UP": "UP", "DOWN": "DOWN", "CP_OUT": "CP_OUT_C", "VDD": "VDDA", "VSS": "VSSA", "VGP": "VGP", "VGN": "VGN"},
     "ibias_gen_v1": {"IBIAS": "IBIAS_C", "VGP": "VGP", "VGN": "VGN", "IB_DIV2": "IB_DIV2", "VDD": "VDDA", "VSS": "VSSA"},
     "DIV2_QUAD_v1": {"CK": "VCO_OUTP", "CKB": "VCO_OUTN", "IBIAS": "IB_DIV2", "I_P": "I_P", "I_N": "I_N", "Q_P": "Q_P", "Q_N": "Q_N", "VDD": "VDDD", "VSS": "VSSA"},
-    "vco_v1":       {"VDD": "VDDA", "OUT_p": "VCO_OUTP", "OUT_n": "VCO_OUTN", "GND": "VSSA", "TUNE": "VTUNE", "ISS": "ISS"},
+    "vco_v1":       {"VDD": "VDDA", "OUT_p": "VCO_OUTP", "OUT_n": "VCO_OUTN", "GND": "VSSA", "TUNE": "VTUNE", "ISS": "ISS_C"},
 }
 
 # LVS pads: kind ipin (supply/in) / opin (out) / iopin (ground).
@@ -109,13 +109,28 @@ ESD = [   # (inst, symbol, kind, {pin: net}, params)
     ("D_ESD_IBIAS_N", "symbols/diode_nd2ps_03v3.sym", "diode",
      {"p": "VSSA", "m": "IBIAS_C"},
      "model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4"),
-    # ISS has NO ballast (50 ohm would cost 78.5 mV on the VCO tail), so there is no clamp
-    # node distinct from the pad: the diodes hang directly on ISS and vco_v1 keeps its ISS pin.
+    # ISS (2026-12-17, Bailey #211 IO.*): now ballasted like IBIAS, so the diodes and vco_v1
+    # move to the clamp node ISS_C. SHORTER R than IBIAS -- W16/L2.4, 0.15 sq, 60.2 ohm typ (ngspice) --
+    # because ISS carries the whole VCO tail (up to 2.34 mA at 2.0x) and the 0.25 sq cell would
+    # pull the pad under the bench sink's 0.8 V minimum. Layout: esd_rpoly_iss.
+    ("R_ESD_ISS", "symbols/ppolyf_u.sym", "res",
+     {"P": "ISS", "M": "ISS_C", "B": "VSSA"},
+     "model=ppolyf_u spiceprefix=X W=16e-6 L=2.4e-6 m=1"),
     ("D_ESD_ISS_P", "symbols/diode_pd2nw_03v3.sym", "diode",
-     {"p": "ISS", "m": "VDDA"},
+     {"p": "ISS_C", "m": "VDDA"},
      "model=diode_pd2nw_03v3 r_w=10u r_l=10u m=4"),
     ("D_ESD_ISS_N", "symbols/diode_nd2ps_03v3.sym", "diode",
-     {"p": "VSSA", "m": "ISS"},
+     {"p": "VSSA", "m": "ISS_C"},
+     "model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4"),
+    # CP_OUT (2026-12-17, Bailey #211): it had no clamp at all. The IBIAS network exactly.
+    ("R_ESD_CP_OUT", "symbols/ppolyf_u.sym", "res",
+     {"P": "CP_OUT", "M": "CP_OUT_C", "B": "VSSA"},
+     "model=ppolyf_u spiceprefix=X W=16e-6 L=4e-6 m=1"),
+    ("D_ESD_CP_OUT_P", "symbols/diode_pd2nw_03v3.sym", "diode",
+     {"p": "CP_OUT_C", "m": "VDDA"},
+     "model=diode_pd2nw_03v3 r_w=10u r_l=10u m=4"),
+    ("D_ESD_CP_OUT_N", "symbols/diode_nd2ps_03v3.sym", "diode",
+     {"p": "VSSA", "m": "CP_OUT_C"},
      "model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4"),
 ]
 
