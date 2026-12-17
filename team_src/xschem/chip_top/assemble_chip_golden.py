@@ -18,6 +18,10 @@ NETLIST = os.path.join(HERE, "chip_top.spice")
 MAGIC = os.path.join(REPO, "team_src", "magic")
 OUT = os.path.join(MAGIC, "chip_top_golden.spice")
 BLOCKS = ["PFD_lib", "CP_v1", "ibias_gen_v1", "DIV2_QUAD_v1", "vco_v1"]
+# Chip-only lines added to an inlined block golden (organizer #211: PFD_lib's 18 fillcap decaps
+# stay in chip LVS). Kept out of the signed-off block golden, which verify_cp compares with
+# fillcaps waived. Lines starting with `**` are that file's header and are skipped.
+CHIP_EXTRAS = {"PFD_lib": "PFD_lib_chip_fillcaps.spice"}
 
 # --- extract the chip_top top subckt from the xschem netlist ---
 top = []
@@ -57,6 +61,12 @@ with open(OUT, "w", newline="\n") as o:
         gp = os.path.join(MAGIC, b + "_golden.spice")
         with open(gp) as gf:
             body = gf.read().rstrip("\n")
+        if b in CHIP_EXTRAS:                 # chip-only additions, inserted before the .ends
+            with open(os.path.join(MAGIC, CHIP_EXTRAS[b])) as ef:
+                extra = [l.rstrip("\n") for l in ef if not l.startswith("**")]  # ** = file header
+            lines = body.split("\n")
+            ends = max(i for i, l in enumerate(lines) if l.lower().startswith(".ends"))
+            body = "\n".join(lines[:ends] + extra + lines[ends:])
         o.write("* ---- inlined: %s_golden.spice ----\n" % b)
         o.write(body + "\n\n")
 
