@@ -614,17 +614,27 @@ print("(e) ISS: bus M2 5 / M4 10 / M5 10 um, cuts esc %s gap %s hop %s %s pad %s
 # p-substrate, no deep nwell); the padring break isolates the RAILS, so what VSSD buys is a
 # local bond for the digital island's return, which is exactly what a short vertical gives.
 R.via_stack(chip, ly, 4, 5, 267.5, 280.0)                      # onto the ring top, die (567.5,480)
-R.vwire(chip, ly, 4, 280.0, 347.0, 267.5, w=3.0)               # M4 riser, die y480 -> 547
-R.via_stack(chip, ly, 2, 4, 267.5, 347.0)
-R.vwire(chip, ly, 2, 347.0, 348.0, 267.5, w=3.0)   # w=3 extends 1.5: must not pass die y550
+R.vwire(chip, ly, 4, 280.0, 343.0, 267.5, w=3.0)               # M4 riser, die y535 -> 598
+R.via_stack(chip, ly, 2, 4, 267.5, 343.0)
+R.vwire(chip, ly, 2, 343.0, 348.0, 267.5, w=3.0)   # w=3 extends 1.5: top at y349.5, inside the bar
 R.box(chip, ly, (36, 0), 231.36, 349.0, 303.64, 350.0)         # N06 finger-row bar, 72.28 x 1.0
-# VSSD text on 36/0, NOT 36/10. The magic tech maps `calma 36 10 -> labels allm2 port` and
-# `calma 36 0 -> labels allm2 noport`, so a text on /0 is a label magic never promotes to a
-# port. VSSA and VSSD are ONE electrical net, magic emits ONE name for it, and on /10 it was
-# picking VSSD -- which broke pin matching against a golden whose ground port is VSSA. On /0
-# the VSSD text is still in the GDS (Bailey's top_cell_text scrape reports each text with its
-# layer and datatype) but never competes for the port name.
-chip.shapes(ly.layer(36, 0)).insert(pya.DText("VSSD", pya.DTrans(pya.DVector(267.5, 349.5))))
+# PIN TIE RESISTORS (organizer #143, Bailey's integration check: every DEF pin must be a port
+# of .subckt chip_top). VSSD, REF_IN_PU and REF_IN_PD used to be wired STRAIGHT to a supply,
+# so each was the same net as that supply and had to sit on 36/0 (a no-port label) to stop
+# netgen reporting `Pins X and Y are shorted`. Each pin now reaches its supply through one short
+# PDK metal resistor, so it stays its own net and its label goes back to 36/10 (port):
+#   VSSD -rm2- VSSA     REF_IN_PU -rm2- VSSD     REF_IN_PD -rm2- VDDD
+# Device: the PDK's `rm2` -- Metal2 under the Metal2 resistor marker 110/12. KLayout LVS
+# (layers_definitions.lvs:388, res_extraction.lvs:197) extracts metal2 & metal2_res as
+# resistor 'rm2' at 0.09 ohm/sq; magic reads MET2 & RESDEF (110/*) & MET2RES (110/12) as rm2
+# (`device rsubcircuit rm2 ... l=r_length w=r_width`), so the one 110/12 box serves both and
+# the rm5 tech patch is not involved. Golden: XR_TIE_* in chip_sch_gen.py, same W/L.
+RES_M2 = (110, 12)
+# VSSD -rm2- VSSA: W 3.0 x L 1.0 um (0.03 ohm) across the whole 3 um M2 landing, between the
+# via2 pad at y343 (top y343.25) and the bar (y349). Same 3 um width as before, so the EM
+# limit of this path is unchanged. Above it is VSSD (bar + pad), below it VSSA (riser, ring).
+R.box(chip, ly, RES_M2, 266.0, 345.0, 269.0, 346.0)
+chip.shapes(ly.layer(36, 10)).insert(pya.DText("VSSD", pya.DTrans(pya.DVector(267.5, 349.5))))
 
 # VDDD -- N07, die x631.36-703.64, off the M5 VDDD bus (die x249-442, y382-394).
 # Tapped at die x408, INSIDE the bus -- 3o's "tap at x256" for VDDA was 2.5 um outside its bus
@@ -724,23 +734,23 @@ chip.shapes(ly.layer(36, 10)).insert(pya.DText("REF_IN", pya.DTrans(pya.DVector(
 R.box(chip, ly, (36, 0), 494.0, 349.0, 494.96, 350.0)          # lands ON the PD finger
 R.vwire(chip, ly, 2, 340.0, 349.0, 494.48, w=1.0)
 R.hwire(chip, ly, 2, 367.0, 494.48, 340.0, w=1.0)              # west to VDDD's riser
-R.via_stack(chip, ly, 2, 4, 367.0, 340.0)                      # joins VDDD -- same net
-# REF_IN_PD text on 36/0, NOT 36/10 -- same demotion as VSSD above, same reason. PD is TIED
-# to VDDD (that is the whole point of the weak pull-down), so on /10 magic promotes it to a
-# chip_top port and the organizer-flow netgen reports `Pins REF_IN_PD and VDDD are shorted`,
-# failing top-level pin matching against a golden that declares 11 ports and neither tie.
-# On /0 the text is still in the GDS for Bailey's top_cell_text scrape, it just never
-# competes for a port name.
-chip.shapes(ly.layer(36, 0)).insert(pya.DText("REF_IN_PD", pya.DTrans(pya.DVector(494.48, 349.5))))
+R.via_stack(chip, ly, 2, 4, 367.0, 340.0)                      # joins VDDD
+# REF_IN_PD -rm2- VDDD: W 1.0 x L 1.0 um (0.09 ohm) across the PD drop, y345-346. Above it is
+# REF_IN_PD (finger), below it VDDD (the y340 tie). Label back on 36/10 (see PIN TIE above).
+R.box(chip, ly, RES_M2, 493.98, 345.0, 494.98, 346.0)
+chip.shapes(ly.layer(36, 10)).insert(pya.DText("REF_IN_PD", pya.DTrans(pya.DVector(494.48, 349.5))))
 
 R.box(chip, ly, (36, 0), 498.4, 349.0, 499.3, 350.0)           # lands ON the PU finger
 R.vwire(chip, ly, 2, 328.0, 349.0, 498.845, w=1.0)
-R.hwire(chip, ly, 2, 267.5, 498.845, 328.0, w=1.0)             # west to VSSD's riser
-R.via_stack(chip, ly, 2, 4, 267.5, 328.0)                      # joins VSSD -- same net
-# REF_IN_PU likewise on 36/0: it is tied to VSSD, which is VSSA, so on /10 it read as
-# `Pins REF_IN_PU and VSSA are shorted`.
-chip.shapes(ly.layer(36, 0)).insert(pya.DText("REF_IN_PU", pya.DTrans(pya.DVector(498.845, 349.5))))
-print("(f) VSSD/VDDD/REF_IN + PU->VSSD, PD->VDDD landed on the 13-pin DEF fingers")
+# The tie must land on VSSD's PIN side of the VSSD-VSSA resistor, not on the riser (VSSA), so it
+# no longer drops onto the M4 riser at x267.5: it turns north at x300 and joins the N06 bar
+# (x231.36-303.64) from below. Measured clear: no other M2 in core x[299,301] y[327,349].
+R.hwire(chip, ly, 2, 300.0, 498.845, 328.0, w=1.0)             # west, under the pad row
+R.vwire(chip, ly, 2, 328.0, 349.0, 300.0, w=1.0)               # north into the VSSD bar
+# REF_IN_PU -rm2- VSSD: W 1.0 x L 1.0 um (0.09 ohm) across the PU drop, y345-346.
+R.box(chip, ly, RES_M2, 498.345, 345.0, 499.345, 346.0)
+chip.shapes(ly.layer(36, 10)).insert(pya.DText("REF_IN_PU", pya.DTrans(pya.DVector(498.845, 349.5))))
+print("(f) VSSD/VDDD/REF_IN + PU-rm2->VSSD-rm2->VSSA, PD-rm2->VDDD landed on the DEF fingers")
 
 print("   PHASE C via inventory (pitch %.2f um; DRM V*.2b array space 0.36):" % C_PITCH)
 for _k in sorted(C_CUTS):

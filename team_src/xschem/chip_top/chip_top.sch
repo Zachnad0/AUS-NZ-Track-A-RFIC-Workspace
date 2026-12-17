@@ -61,6 +61,15 @@ C {lab_pin.sym} 600 630 0 0 {name=e3_m lab=VDDA}
 C {symbols/diode_nd2ps_03v3.sym} 900 600 0 0 {name=D_ESD_ISS_N model=diode_nd2ps_03v3 r_w=10u r_l=10u m=4}
 C {lab_pin.sym} 900 570 0 0 {name=e4_p lab=VSSA}
 C {lab_pin.sym} 900 630 0 0 {name=e4_m lab=ISS}
+C {symbols/rm2.sym} -300 900 0 0 {name=R_TIE_VSSD W=3e-6 L=1e-6 model=rm2 spiceprefix=X m=1}
+C {lab_pin.sym} -300 870 0 0 {name=t0_P lab=VSSD}
+C {lab_pin.sym} -300 930 0 0 {name=t0_M lab=VSSA}
+C {symbols/rm2.sym} 0 900 0 0 {name=R_TIE_REF_IN_PU W=1e-6 L=1e-6 model=rm2 spiceprefix=X m=1}
+C {lab_pin.sym} 0 870 0 0 {name=t1_P lab=REF_IN_PU}
+C {lab_pin.sym} 0 930 0 0 {name=t1_M lab=VSSD}
+C {symbols/rm2.sym} 300 900 0 0 {name=R_TIE_REF_IN_PD W=1e-6 L=1e-6 model=rm2 spiceprefix=X m=1}
+C {lab_pin.sym} 300 870 0 0 {name=t2_P lab=REF_IN_PD}
+C {lab_pin.sym} 300 930 0 0 {name=t2_M lab=VDDD}
 C {iopin.sym} -200 -500 0 0 {name=P_VSSA lab=VSSA}
 C {ipin.sym} -40 -500 0 0 {name=P_VDDA lab=VDDA}
 C {ipin.sym} 120 -500 0 0 {name=P_IBIAS lab=IBIAS}
@@ -72,3 +81,6 @@ C {opin.sym} 920 -500 0 0 {name=P_Q_P lab=Q_P}
 C {opin.sym} 1080 -500 0 0 {name=P_Q_N lab=Q_N}
 C {ipin.sym} 1240 -500 0 0 {name=P_VDDD lab=VDDD}
 C {ipin.sym} 1400 -500 0 0 {name=P_REF_IN lab=REF_IN}
+C {iopin.sym} 1560 -500 0 0 {name=P_VSSD lab=VSSD}
+C {opin.sym} 1720 -500 0 0 {name=P_REF_IN_PU lab=REF_IN_PU}
+C {opin.sym} 1880 -500 0 0 {name=P_REF_IN_PD lab=REF_IN_PD}

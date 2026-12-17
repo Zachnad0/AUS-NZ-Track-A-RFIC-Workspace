@@ -1,6 +1,14 @@
 --- a/gf180mcuD.tech
 +++ b/gf180mcuD.tech
-@@ -2350,7 +2350,6 @@
+@@ -2293,7 +2293,6 @@
+  shrink 130
+ 
+  layer rm2 MET2
+- and RESDEF
+  and MET2RES
+ 
+  layer m2 MET2,MET2TXT
+@@ -2350,7 +2349,6 @@
  
  
   layer rm5 MET5

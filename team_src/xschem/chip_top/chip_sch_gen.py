@@ -60,13 +60,30 @@ NETMAP = {
 # golden + layout carry ONE ground port, VSSA. info.yaml still lists TWO ground PADS (VSSA index0
 # + VSSD) per Bailey -- the second pad bonds to the same ground ring at a different point (marked
 # in route_chip.py), separating only bond-wire L. netgen sees one net; that is the A1b question
-# for Bailey. So VSSD is NOT a separate LVS port here.
+# for Bailey. So VSSD was NOT a separate LVS port here -- until 2026-12-17, see TIES below.
 PADS = [
     ("VSSA", "iopin"), ("VDDA", "ipin"), ("IBIAS", "ipin"), ("ISS", "ipin"), ("VTUNE", "ipin"),
     # JOB B: I_P is no longer a PAD. It stays an internal net (DIV2.I_P -> PFD.FB) and so
     # stops being a chip_top PORT -- the port list goes 12 -> 11.
     ("CP_OUT", "opin"), ("I_N", "opin"), ("Q_P", "opin"), ("Q_N", "opin"),
     ("VDDD", "ipin"), ("REF_IN", "ipin"),
+    # PIN TIES (2026-12-17, organizer #143): every DEF pin must be a chip_top port, so the three
+    # tied pins become ports, each reaching its supply through one metal resistor (TIES below).
+    ("VSSD", "iopin"), ("REF_IN_PU", "opin"), ("REF_IN_PD", "opin"),
+]
+
+# --- PIN TIES: one PDK metal resistor (rm2, Metal2 under marker 110/12) per tied pin, so the pin
+# stays its own net instead of merging with the supply (Bailey: "put a small METAL RESISTOR
+# between the pin and the supply"). W/L are exactly what route_chip.py draws:
+#   VSSD -rm2- VSSA       3.0 x 1.0 um   (the full 3 um VSSD landing)
+#   REF_IN_PU -rm2- VSSD  1.0 x 1.0 um   (PU = 0: weak pull-down, decided 2026-08-21)
+#   REF_IN_PD -rm2- VDDD  1.0 x 1.0 um   (PD = 1)
+# Pin coords from the PDK symbol rm2.sym: P (0,-30), M (0,+30).
+TIE_PINS = {"P": (0.0, -30.0), "M": (0.0, 30.0)}
+TIES = [  # (inst, {pin: net}, W, L)
+    ("R_TIE_VSSD",      {"P": "VSSD",      "M": "VSSA"}, "3e-6", "1e-6"),
+    ("R_TIE_REF_IN_PU", {"P": "REF_IN_PU", "M": "VSSD"}, "1e-6", "1e-6"),
+    ("R_TIE_REF_IN_PD", {"P": "REF_IN_PD", "M": "VDDD"}, "1e-6", "1e-6"),
 ]
 
 # --- RUNG 3: secondary ESD (Bailey: "add it yourself and update the schematics accordingly").
@@ -173,7 +190,16 @@ def main():
             sch.append("C {lab_pin.sym} %g %g 0 0 {name=e%d_%s lab=%s}"
                        % (X + dx, Y + dy, e, pin, netmap[pin]))
 
-    # 13 pads across the top, as ports (ipin/opin/iopin)
+    # --- pin-tie metal resistors, a second row below the ESD row ---
+    for e, (inst, netmap, w, l) in enumerate(TIES):
+        X, Y = e * 300 - 300, 900
+        sch.append("C {symbols/rm2.sym} %g %g 0 0 {name=%s W=%s L=%s model=rm2 spiceprefix=X m=1}"
+                   % (X, Y, inst, w, l))
+        for pin, (dx, dy) in TIE_PINS.items():
+            sch.append("C {lab_pin.sym} %g %g 0 0 {name=t%d_%s lab=%s}"
+                       % (X + dx, Y + dy, e, pin, netmap[pin]))
+
+    # pads across the top, as ports (ipin/opin/iopin)
     for j, (net, kind) in enumerate(PADS):
         px = j * 160 - 200
         py = -500

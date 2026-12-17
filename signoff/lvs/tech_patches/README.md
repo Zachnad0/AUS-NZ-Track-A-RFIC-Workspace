@@ -8,7 +8,7 @@ to throwaway copies.
 | Patch | Applies to | Side | What it fixes |
 |---|---|---|---|
 | `varactor_comp.diff` | magic `gf180mcuD.tech`: `$PDK_ROOT` 1.0.575 (container) and the `extra_be_checks` 1.0.558 copy (same hunk) | **writer** (cifoutput `gdsii`) | COMP (22/0) is not written under 3.3 V varactor gates |
-| `rm5.diff` | `extra_be_checks@7d1f5ef` `tech/gf180mcuD/gf180mcuD.tech` | **reader** (cifinput) | `vco_inductor_v2` extracts as an open instead of two `tm11k` |
+| `rm5.diff` | `extra_be_checks@7d1f5ef` `tech/gf180mcuD/gf180mcuD.tech` | **reader** (cifinput) | `vco_inductor_v2` extracts as an open instead of two `tm11k`; since 2026-12-17 also the three `rm2` pin ties (two hunks) |
 
 ## The defect: no COMP under the 42 varactor gates
 
@@ -78,6 +78,19 @@ committed GDS, so the path reproduces the old file exactly and the 1050 µm² is
 
 The organizer's reader needs only `rm5.diff`, which is Bailey's pending tech fix (issue #143,
 2026-09-25).
+
+**2026-12-17: `rm5.diff` gained an `rm2` hunk.** Bailey's #143 integration check requires every
+DEF pin to be a `chip_top` port, so VSSD, REF_IN_PU and REF_IN_PD now reach their supplies
+through three PDK `rm2` metal resistors (`route_chip.py`, "PIN TIE RESISTORS"). They are drawn
+exactly as the PDK draws `rm2` -- Metal2 + 110/12, no 110/5 -- which is what magic's own `rm2`
+gencell writes and what GF's KLayout `rm2.gds` LVS testcase contains; the fab-checked GDS also
+has no 110/5 over our `rm5`. The reader has the same bug for `rm2` as for `rm5`
+(`layer rm2 MET2 / and RESDEF / and MET2RES`), and 110/12 never sets `RESDEF`, so the stock
+reader drops the Metal2 under the marker: the pins split off with no device between them, and
+top-level pin matching fails. The second hunk deletes that `and RESDEF`; with both hunks,
+`run_full_lvs` gives 13/13 devices, 23/23 nets, 14/14 ports, **Circuits match uniquely**.
+**Bailey's runner needs this second hunk too** before it can match the chip. `open_pdks_rm5_pr.diff`
+(upstream) still covers `rm5` only; the same one-line change applies to `rm1`-`rm4`.
 
 ## Upstream status (checked 2026-11-03)
 

@@ -84,7 +84,8 @@ one-hunk diffs in `signoff/lvs/tech_patches/`. `README.md` there gives the full 
 `team_src/magic/phase5/write_vco_gds.sh` copies the PDK's magic tech into its output directory,
 patches that copy, and refuses to write GDS if the patch is missing (step 2.1).
 
-**`rm5.diff`** (reader side: the inductor's two `tm11k`). This applies to a throwaway copy of
+**`rm5.diff`** (reader side: the inductor's two `tm11k`, and since 2026-12-17 the three `rm2`
+pin-tie resistors). This applies to a throwaway copy of
 the organizer runner. **[recorded]**: the team's runner copies were made this way. The clone and
 patch commands were not re-run on 11-08.
 
@@ -95,8 +96,8 @@ cp -r /tmp/ebc_stock /tmp/ebc_rm5
 patch /tmp/ebc_rm5/tech/gf180mcuD/gf180mcuD.tech < $R/signoff/lvs/tech_patches/rm5.diff
 ```
 
-Expected: `patch` applies one hunk at line 2350, deleting the `and RESDEF` line under
-`layer rm5 MET5`.
+Expected: `patch` applies two hunks, at lines 2293 and 2350, deleting the `and RESDEF` line under
+`layer rm2 MET2` and under `layer rm5 MET5`.
 
 ## 2. Rebuild the GDS and XOR it
 
@@ -186,10 +187,10 @@ sha256sum gds/chip_top.gds /tmp/rebuild/chip_top.gds
 Expected: `chip_merge` prints `WROTE /tmp/rebuild/chip_top.gds`, and `route_chip` exits 0.
 The XOR reports `bbox ... same`, **`TOTAL XOR 0.000 um2`** with no per-layer lines, and
 `labels A 529 B 529 IDENTICAL`. The committed file's sha256 is
-`54739af5435815dad263f94de82b6731d31dd46282c0efb0b503c77d9b504988` (since 2026-12-16, when the
-chip-06 fab DRC fixes went in: MIMTM.10 / MSLOT.9d in `ib_conv_v1`, LU.4a N-tap for `CP_v1`;
-`team_src/magic/analysis/fab_rules_chip06.py` checks all three); the rebuild's hash differs
-(timestamps).
+`78ac0ae5b21713182e51d2950dad2335dd45ec869dfbb7f2af890fb0b0e77290` (since 2026-12-17, when
+VSSD, REF_IN_PU and REF_IN_PD became chip_top ports behind three `rm2` tie resistors;
+`team_src/magic/analysis/def_ports_check.py` checks every DEF pin is a golden port); the
+rebuild's hash differs (timestamps).
 
 **PR_bndry (0/0) is exactly one box, (0,0)–(605,605), on `chip_top`** (Bailey's 11/30
 checklist). On 2026-12-01 `route_chip.py` began stripping the 0/0 box that each ESD diode cell
@@ -275,10 +276,14 @@ done
 
 | Runner | Devices (layout / source) | Nets | Verdict |
 |---|---|---|---|
-| stock `7d1f5ef` | 16 / 18 | 21 / 22 | **Netlists do not match**: the inductor's 2 `tm11k` only (`Error: LVS mismatch`) |
-| `7d1f5ef` + `rm5.diff` | 10 / 10 | 20 / 20 | **Circuits match uniquely**: exit 5, a black-box warning only; 11/11 ports paired |
+| stock `7d1f5ef` | 16 / 21 | 21 / 25 | **Top level cell failed pin matching**: the 2 `tm11k` and the 3 `rm2` are not extracted |
+| `7d1f5ef` + `rm5.diff` | 13 / 13 | 23 / 23 | **Circuits match uniquely**: exit 5, a black-box warning only; 14/14 ports paired, no pin shorts |
 
-The stock failure is the open `RESDEF` reader bug, which is still unfixed upstream. See
+The stock failure is the open `RESDEF` reader bug, which is still unfixed upstream. Since
+2026-12-17 it also hits the three `rm2` pin ties (`VSSD`-`VSSA`, `REF_IN_PU`-`VSSD`,
+`REF_IN_PD`-`VDDD`): they are drawn as the PDK draws `rm2` (Metal2 + marker 110/12, no 110/5),
+which the stock reader turns into a gap in Metal2, so the three pins split off with no device
+between them. See
 `signoff/lvs/README.md`, "2026-11-06: D block, `402b1d9`". About 10 s each.
 
 ### 3.5 Varactor COMP gate [recorded, 2026-11-06; the same gate ran on step 2.1's files on 11-08]
